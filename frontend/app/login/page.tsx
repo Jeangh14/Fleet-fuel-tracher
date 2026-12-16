@@ -1,0 +1,162 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "../../lib/supabase";
+import { useRouter } from "next/navigation";
+
+export default function LoginPage() {
+  const router = useRouter();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    function handlePageShow() {
+      setLoading(false);
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
+  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error || !data.user) {
+        setMessage(error?.message || "Unable to sign in.");
+        setLoading(false);
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        setMessage(
+          "Your account profile could not be found. Please contact the administrator."
+        );
+        setLoading(false);
+        return;
+      }
+
+      if (profile.role === "fleet_manager") {
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+
+      if (profile.role === "driver") {
+        router.replace("/driver/dashboard");
+        router.refresh();
+        return;
+      }
+
+      await supabase.auth.signOut();
+      setMessage("Your account does not have an authorized role.");
+      setLoading(false);
+    } catch {
+      setMessage("Something went wrong. Please try again.");
+      setLoading(false);
+    }
+  }
+
+  function handleGoBack() {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+      <form
+        onSubmit={handleLogin}
+        className="w-full max-w-md space-y-5 rounded-xl bg-white p-8 shadow-lg"
+      >
+        <button
+          type="button"
+          onClick={handleGoBack}
+          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+        >
+          ← Go Back
+        </button>
+
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-slate-900">
+            Fleet Fuel Tracker
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Sign in to your account
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            Email address
+          </label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
+            placeholder="you@example.com"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            Password
+          </label>
+          <input
+            type="password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
+            placeholder="Enter your password"
+          />
+        </div>
+
+        {message && (
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {message}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          {loading ? "Signing in..." : "Sign In"}
+        </button>
+
+        <p className="text-center text-sm text-slate-500">
+          Don&apos;t have an account?{" "}
+          <a href="/signup" className="font-semibold text-blue-600 underline">
+            Sign Up
+          </a>
+        </p>
+      </form>
+    </main>
+  );
+}

@@ -1,0 +1,591 @@
+
+@import "tailwindcss";
+
+/* =====================================
+   FLEET FUEL TRACKER - GLOBAL THEME
+===================================== */
+
+:root {
+  color-scheme: light;
+  --fleet-ink: #172033;
+  --fleet-muted: #68758b;
+  --fleet-line: #e5eaf1;
+  --fleet-blue: #2563eb;
+  --fleet-blue-dark: #1d4ed8;
+  --fleet-surface: #ffffff;
+  --fleet-canvas: #f4f7fb;
+  --fleet-input: #fbfcfe;
+  --fleet-hover: #f7faff;
+  --fleet-table-header: #f7f9fc;
+}
+
+html.dark {
+  color-scheme: dark;
+  --fleet-ink: #f5f5f5;
+  --fleet-muted: #a3a3a3;
+  --fleet-line: #404040;
+  --fleet-surface: #171717;
+  --fleet-canvas: #090909;
+  --fleet-input: #262626;
+  --fleet-hover: #262626;
+  --fleet-table-header: #262626;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--fleet-canvas);
+  color: var(--fleet-ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+/* =====================================
+   DASHBOARD - LIGHT THEME
+===================================== */
+
+main.min-h-screen.bg-slate-100 {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at 90% 0%,
+      rgba(219, 234, 254, 0.55),
+      transparent 28rem
+    ),
+    var(--fleet-canvas);
+  color: var(--fleet-ink);
+}
+
+main.min-h-screen.bg-slate-100 > div.flex {
+  min-height: 100vh;
+}
+
+/* Sidebar */
+
+aside.bg-slate-950 {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  min-height: 680px;
+  padding: 30px 22px;
+  background: linear-gradient(180deg, #111c32 0%, #0b1426 100%);
+  box-shadow: 8px 0 30px rgba(15, 23, 42, 0.08);
+}
+
+aside .bg-blue-600 {
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+}
+
+aside nav a,
+aside nav > div {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  text-decoration: none;
+  transition: background 160ms ease, color 160ms ease,
+    transform 160ms ease;
+}
+
+aside nav a:hover {
+  color: #fff;
+  transform: translateX(2px);
+}
+
+aside .bg-slate-900 {
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(30, 41, 59, 0.72);
+}
+
+/* Main content */
+
+main.min-h-screen.bg-slate-100 > div.flex > section {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+  padding: 34px clamp(20px, 3vw, 48px);
+}
+
+main header {
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+main header h2 {
+  letter-spacing: -0.045em;
+}
+
+main header .rounded-full.border-green-200 {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.04);
+}
+
+/* KPI cards */
+
+main .grid.gap-5 > div.rounded-2xl {
+  min-height: 142px;
+  border: 1px solid #e7edf5;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 22px;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.035);
+  transition: transform 180ms ease, box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+main .grid.gap-5 > div.rounded-2xl:hover {
+  transform: translateY(-3px);
+  border-color: #d7e3f3;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.075);
+}
+
+main .grid.gap-5 > div.rounded-2xl > div:first-child > p {
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+main .grid.gap-5 > div.rounded-2xl > div:last-child > p {
+  letter-spacing: -0.05em;
+}
+
+/* Content panels */
+
+main section[id="records"],
+main section[id="performance"],
+main section[id="history"] {
+  border: 1px solid #e5eaf1;
+  border-radius: 18px;
+  background: var(--fleet-surface);
+  padding: clamp(20px, 2.2vw, 30px);
+  box-shadow: 0 5px 20px rgba(15, 23, 42, 0.035);
+}
+
+main section[id="records"] h3,
+main section[id="performance"] h3,
+main section[id="history"] h3 {
+  letter-spacing: -0.025em;
+}
+
+/* Form controls */
+
+main form label {
+  display: block;
+  color: #344256;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+main form input,
+main form select,
+main section[id="history"] > div:first-child select {
+  min-height: 48px;
+  margin-top: 9px;
+  border: 1px solid #d8e0eb;
+  border-radius: 11px;
+  background: #fbfcfe;
+  color: #172033;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  transition: border-color 150ms ease, box-shadow 150ms ease,
+    background 150ms ease;
+}
+
+main form input::placeholder {
+  color: #9aa6b7;
+}
+
+main form input:focus,
+main form select:focus,
+main section[id="history"] > div:first-child select:focus {
+  border-color: #6b9cf8;
+  background: #fff;
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+}
+
+/* Primary action */
+
+main form button {
+  min-height: 47px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  padding-inline: 22px;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 7px 16px rgba(37, 99, 235, 0.2);
+  transition: transform 150ms ease, box-shadow 150ms ease,
+    background 150ms ease;
+}
+
+main form button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #1d4ed8, #1e40af);
+  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.25);
+}
+
+main form button:disabled {
+  box-shadow: none;
+}
+
+/* Tables */
+
+main table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+main table thead th {
+  background: #f7f9fc;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.065em;
+  white-space: nowrap;
+}
+
+main table thead th:first-child {
+  border-top-left-radius: 9px;
+}
+
+main table thead th:last-child {
+  border-top-right-radius: 9px;
+}
+
+main table tbody td {
+  color: #46546a;
+  font-size: 13px;
+}
+
+main table tbody tr {
+  transition: background 140ms ease;
+}
+
+main table tbody tr:hover {
+  background: #f7faff;
+}
+
+main table tbody td:first-child {
+  color: #1e293b;
+}
+
+/* History chart and empty state */
+
+main section[id="history"] .bg-slate-50 {
+  border: 1px solid #edf1f6;
+  background: #f8fafd;
+}
+
+main section[id="history"] .h-4.overflow-hidden {
+  height: 11px;
+  border-radius: 999px;
+  background: #eaf0f7;
+}
+
+main section[id="history"] .h-4.overflow-hidden > div {
+  border-radius: 999px;
+}
+
+main section[id="history"] .py-12.text-center {
+  border: 1px dashed #d7e0ec;
+  border-radius: 14px;
+  background: #f8fafd;
+}
+
+/* Feedback messages */
+
+main .border-blue-200.bg-blue-50 {
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.04);
+}
+
+/* Footer */
+
+main footer {
+  color: #8995a7;
+  letter-spacing: 0.015em;
+}
+
+/* =====================================
+   DARK THEME - ALL PAGES
+===================================== */
+
+html.dark body {
+  background: var(--fleet-canvas);
+  color: var(--fleet-ink);
+}
+
+html.dark main,
+html.dark section,
+html.dark article,
+html.dark aside,
+html.dark nav,
+html.dark header,
+html.dark footer {
+  border-color: var(--fleet-line);
+}
+
+/* Common light background utilities */
+
+html.dark .bg-white,
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-slate-200,
+html.dark .bg-gray-50,
+html.dark .bg-gray-100,
+html.dark .bg-gray-200 {
+  background-color: var(--fleet-surface) !important;
+}
+
+/* Common text colours */
+
+html.dark .text-slate-950,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-gray-950,
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: #f5f5f5 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+  color: #b3b3b3 !important;
+}
+
+/* Borders */
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-gray-300 {
+  border-color: var(--fleet-line) !important;
+}
+
+/* Inputs on all pages */
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: var(--fleet-input) !important;
+  color: #ffffff !important;
+  border-color: #525252 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #a3a3a3 !important;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #60a5fa !important;
+}
+
+/* Links */
+
+html.dark a:not([class*="bg-blue"]):not([class*="bg-indigo"]) {
+  transition: color 180ms ease;
+}
+
+/* Dashboard main canvas */
+
+html.dark main.min-h-screen.bg-slate-100 {
+  background: #090909 !important;
+  color: #f5f5f5 !important;
+}
+
+/* Dashboard sidebar */
+
+html.dark aside.bg-slate-950 {
+  background: linear-gradient(180deg, #090909 0%, #050505 100%);
+  border-right: 1px solid #303030;
+}
+
+/* Dashboard header */
+
+html.dark main header {
+  border-bottom-color: #333333;
+}
+
+html.dark main header .rounded-full.border-green-200 {
+  border-color: #166534;
+  background: #052e16;
+}
+
+/* Dashboard cards and panels */
+
+html.dark main .grid.gap-5 > div.rounded-2xl,
+html.dark main section[id="records"],
+html.dark main section[id="performance"],
+html.dark main section[id="history"] {
+  background: #171717 !important;
+  border-color: #404040 !important;
+  color: #f5f5f5;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.25);
+}
+
+html.dark main .grid.gap-5 > div.rounded-2xl:hover {
+  border-color: #525252 !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+html.dark main .grid.gap-5 > div.rounded-2xl > div:first-child > p {
+  color: #a3a3a3;
+}
+
+/* Dashboard form labels */
+
+html.dark main form label {
+  color: #d4d4d4;
+}
+
+/* Dashboard inputs */
+
+html.dark main form input,
+html.dark main form select,
+html.dark main section[id="history"] > div:first-child select {
+  background: #262626 !important;
+  color: #ffffff !important;
+  border-color: #525252 !important;
+}
+
+html.dark main form input:focus,
+html.dark main form select:focus,
+html.dark main section[id="history"] > div:first-child select:focus {
+  background: #303030 !important;
+}
+
+/* Dashboard tables */
+
+html.dark main table thead th {
+  background: #262626 !important;
+  color: #d4d4d4 !important;
+}
+
+html.dark main table tbody td,
+html.dark main table tbody td:first-child {
+  color: #e5e5e5 !important;
+}
+
+html.dark main table tbody tr:hover {
+  background: #262626 !important;
+}
+
+/* History chart and empty state */
+
+html.dark main section[id="history"] .bg-slate-50,
+html.dark main section[id="history"] .py-12.text-center {
+  background: #202020 !important;
+  border-color: #404040 !important;
+}
+
+html.dark main section[id="history"] .h-4.overflow-hidden {
+  background: #404040;
+}
+
+/* Feedback messages */
+
+html.dark main .border-blue-200.bg-blue-50 {
+  background: #172554 !important;
+  border-color: #1d4ed8 !important;
+  color: #dbeafe !important;
+}
+
+/* Footer */
+
+html.dark main footer {
+  color: #8b8b8b;
+}
+
+/* Preserve blue buttons and blue accent backgrounds */
+
+html.dark .bg-blue-600,
+html.dark .bg-blue-700,
+html.dark .bg-indigo-600,
+html.dark .bg-indigo-700 {
+  color: #ffffff !important;
+}
+
+/* Smooth theme transition */
+
+body,
+body * {
+  transition-property: background-color, border-color, color;
+  transition-duration: 180ms;
+}
+
+/* =====================================
+   RESPONSIVE LAYOUT
+===================================== */
+
+@media (max-width: 1023px) {
+  main.min-h-screen.bg-slate-100 > div.flex > section {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  main.min-h-screen.bg-slate-100 > div.flex > section {
+    padding: 20px 14px;
+  }
+
+  main header {
+    align-items: flex-start;
+  }
+
+  main section[id="records"],
+  main section[id="performance"],
+  main section[id="history"] {
+    border-radius: 15px;
+    padding: 18px;
+  }
+
+  main .grid.gap-5 > div.rounded-2xl {
+    min-height: 125px;
+    padding: 18px;
+  }
+
+  main form button {
+    width: 100%;
+  }
+}
