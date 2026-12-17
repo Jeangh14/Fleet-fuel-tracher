@@ -5,7 +5,11 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
-const API_BASE = `${(process.env.NEXT_PUBLIC_API_URL || "https://fleet-fuel-backend-ih5h.onrender.com").replace(/\/+$/, "")}/api`;
+// Correct API URL: do not append /api twice.
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://fleet-fuel-backend-ih5h.onrender.com/api"
+).replace(/\/+$/, "");
 
 const browserDate = new Date();
 const subscribeToNothing = () => () => {};
@@ -108,12 +112,9 @@ async function fetchApi(path: string, token: string) {
 
     try {
       const body = await response.json();
-      detail =
-        body.detail ||
-        body.error ||
-        JSON.stringify(body);
+      detail = body.detail || body.error || JSON.stringify(body);
     } catch {
-      // Keep the HTTP status message if the response is not JSON.
+      // Keep the HTTP status message.
     }
 
     throw new Error(`${path}: ${detail}`);
@@ -538,9 +539,11 @@ export default function DashboardPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <p className={`text-sm font-semibold ${
-                      dark ? "text-slate-300" : "text-slate-600"
-                    }`}>
+                    <p
+                      className={`text-sm font-semibold ${
+                        dark ? "text-slate-300" : "text-slate-600"
+                      }`}
+                    >
                       {item.title}
                     </p>
                     <span
@@ -552,14 +555,18 @@ export default function DashboardPage() {
                     </span>
                   </div>
 
-                  <p className={`mt-5 break-words text-3xl font-bold ${
-                    dark ? "text-white" : item.accent
-                  }`}>
+                  <p
+                    className={`mt-5 break-words text-3xl font-bold ${
+                      dark ? "text-white" : item.accent
+                    }`}
+                  >
                     {item.value}
                   </p>
-                  <p className={`mt-2 text-xs ${
-                    dark ? "text-slate-400" : "text-slate-600"
-                  }`}>
+                  <p
+                    className={`mt-2 text-xs ${
+                      dark ? "text-slate-400" : "text-slate-600"
+                    }`}
+                  >
                     {item.note}
                   </p>
                 </div>
@@ -591,9 +598,11 @@ export default function DashboardPage() {
                       {item.icon}
                     </span>
                     <h3 className="mt-4 text-lg font-bold">{item.title}</h3>
-                    <p className={`mt-2 text-sm ${
-                      dark ? "text-slate-400" : "text-slate-600"
-                    }`}>
+                    <p
+                      className={`mt-2 text-sm ${
+                        dark ? "text-slate-400" : "text-slate-600"
+                      }`}
+                    >
                       {item.description}
                     </p>
                     <p className="mt-4 text-sm font-semibold text-blue-600">
@@ -699,7 +708,10 @@ export default function DashboardPage() {
                   <tbody>
                     {recentLogs.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className={`px-6 py-8 text-center ${muted}`}>
+                        <td
+                          colSpan={6}
+                          className={`px-6 py-8 text-center ${muted}`}
+                        >
                           No fuel records found for this period.
                         </td>
                       </tr>

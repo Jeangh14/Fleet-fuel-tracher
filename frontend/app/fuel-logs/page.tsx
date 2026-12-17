@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://fleet-fuel-backend-ih5h.onrender.com/api"
+).replace(/\/+$/, "");
 
 type Vehicle = {
   id: number;
@@ -35,6 +37,20 @@ function getList<T>(data: unknown): T[] {
   }
 
   return [];
+}
+
+async function getResponseError(response: Response): Promise<string> {
+  const data = await response.json().catch(() => null);
+
+  return (
+    data?.km?.[0] ||
+    data?.litres?.[0] ||
+    data?.vehicle?.[0] ||
+    data?.log_date?.[0] ||
+    data?.detail ||
+    data?.non_field_errors?.[0] ||
+    `Request failed (${response.status}). Please try again.`
+  );
 }
 
 export default function FuelLogsPage() {
@@ -68,15 +84,27 @@ export default function FuelLogsPage() {
 
   const loadData = useCallback(async () => {
     try {
+      setError("");
+
       const headers = await getAuthHeaders();
 
       const [vehiclesResponse, logsResponse] = await Promise.all([
-        fetch(`${API_URL}/api/vehicles/`, { headers }),
-        fetch(`${API_URL}/api/fuel-logs/`, { headers }),
+        fetch(`${API_URL}/vehicles/`, {
+          headers,
+          cache: "no-store",
+        }),
+        fetch(`${API_URL}/fuel-logs/`, {
+          headers,
+          cache: "no-store",
+        }),
       ]);
 
-      if (!vehiclesResponse.ok || !logsResponse.ok) {
-        throw new Error("Unable to load fuel records. Please try again.");
+      if (!vehiclesResponse.ok) {
+        throw new Error(await getResponseError(vehiclesResponse));
+      }
+
+      if (!logsResponse.ok) {
+        throw new Error(await getResponseError(logsResponse));
       }
 
       const vehiclesData = await vehiclesResponse.json();
@@ -84,17 +112,17 @@ export default function FuelLogsPage() {
 
       setVehicles(getList<Vehicle>(vehiclesData));
       setFuelLogs(getList<FuelLog>(logsData));
-      setError("");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Something went wrong."
+        err instanceof Error
+          ? err.message
+          : "Unable to load fuel records. Please try again."
       );
     } finally {
       setLoading(false);
     }
   }, [getAuthHeaders]);
 
-  // Load vehicle and fuel records after the component mounts.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadData();
@@ -113,7 +141,15 @@ export default function FuelLogsPage() {
       return;
     }
 
-    if (Number(litres) <= 0 || Number(km) <= 0) {
+    const fuelAmount = Number(litres);
+    const odometer = Number(km);
+
+    if (
+      !Number.isFinite(fuelAmount) ||
+      !Number.isFinite(odometer) ||
+      fuelAmount <= 0 ||
+      odometer <= 0
+    ) {
       setError(
         "Fuel litres and odometer reading must be greater than zero."
       );
@@ -125,28 +161,19 @@ export default function FuelLogsPage() {
     try {
       const headers = await getAuthHeaders();
 
-      const response = await fetch(`${API_URL}/api/fuel-logs/`, {
+      const response = await fetch(`${API_URL}/fuel-logs/`, {
         method: "POST",
         headers,
         body: JSON.stringify({
           vehicle: Number(vehicleId),
-          litres: Number(litres),
-          km: Number(km),
+          litres: fuelAmount,
+          km: odometer,
           log_date: logDate,
         }),
       });
 
-      const responseData = await response.json().catch(() => null);
-
       if (!response.ok) {
-        const message =
-          responseData?.km?.[0] ||
-          responseData?.litres?.[0] ||
-          responseData?.detail ||
-          responseData?.non_field_errors?.[0] ||
-          "Unable to save the fuel record. Please check your information.";
-
-        throw new Error(message);
+        throw new Error(await getResponseError(response));
       }
 
       setSuccess("Fuel record saved successfully.");

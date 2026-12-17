@@ -24,7 +24,12 @@ type DriverForm = {
   status: string;
 };
 
-const API_URL = "http://127.0.0.1:8000/api/drivers/";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://fleet-fuel-backend-ih5h.onrender.com/api"
+).replace(/\/+$/, "");
+
+const API_URL = `${API_BASE}/drivers/`;
 
 const emptyForm: DriverForm = {
   full_name: "",
@@ -316,9 +321,7 @@ export default function DriversPage() {
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Fleet Management
             </p>
-
             <h1 className="mt-1 text-3xl font-bold">Drivers</h1>
-
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Register and manage your fleet drivers.
             </p>
@@ -406,9 +409,7 @@ export default function DriversPage() {
                   type="text"
                   required
                   value={form.license_number}
-                  onChange={(e) =>
-                    updateField("license_number", e.target.value)
-                  }
+                  onChange={(e) => updateField("license_number", e.target.value)}
                   placeholder="Enter licence number"
                   className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
@@ -421,9 +422,7 @@ export default function DriversPage() {
                 <input
                   type="date"
                   value={form.license_expiry}
-                  onChange={(e) =>
-                    updateField("license_expiry", e.target.value)
-                  }
+                  onChange={(e) => updateField("license_expiry", e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
               </div>
@@ -514,7 +513,6 @@ export default function DriversPage() {
                       className="border-t border-slate-200 dark:border-slate-800"
                     >
                       <td className="px-6 py-4">{driver.id}</td>
-
                       <td className="px-6 py-4 font-semibold">
                         {driver.full_name}
                         {driver.email && (
@@ -523,11 +521,8 @@ export default function DriversPage() {
                           </p>
                         )}
                       </td>
-
                       <td className="px-6 py-4">{driver.phone}</td>
-
                       <td className="px-6 py-4">{driver.license_number}</td>
-
                       <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
                         {driver.license_expiry
                           ? new Date(
@@ -535,7 +530,6 @@ export default function DriversPage() {
                             ).toLocaleDateString()
                           : "Not provided"}
                       </td>
-
                       <td className="px-6 py-4">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
@@ -547,7 +541,6 @@ export default function DriversPage() {
                           {driver.status}
                         </span>
                       </td>
-
                       <td className="px-6 py-4">
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -557,7 +550,6 @@ export default function DriversPage() {
                           >
                             Edit
                           </button>
-
                           <button
                             type="button"
                             onClick={() => void handleDeleteDriver(driver)}

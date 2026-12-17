@@ -10,27 +10,49 @@ type Vehicle = {
   created_at?: string;
 };
 
-const API_URL = "http://127.0.0.1:8000/api/vehicles/";
+const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
 
 async function getAuthHeaders(): Promise<HeadersInit> {
+  if (!API_URL) {
+    throw new Error("API URL is not configured. Check your environment variables.");
+  }
+
   const {
     data: { session },
     error,
   } = await supabase.auth.getSession();
 
-  if (error) {
-    throw new Error(
-      "Unable to retrieve your login session. Please sign in again."
-    );
-  }
-
-  if (!session?.access_token) {
-    throw new Error("You are not logged in. Please sign in first.");
-  }
+  if (error) throw new Error("Unable to retrieve your login session.");
+  if (!session?.access_token) throw new Error("Please sign in first.");
 
   return {
     Authorization: `Bearer ${session.access_token}`,
+    "Content-Type": "application/json",
   };
+}
+
+async function readError(response: Response): Promise<string> {
+  const data = await response.json().catch(() => null);
+
+  if (data?.plate?.[0]) return data.plate[0];
+  if (data?.detail) return data.detail;
+
+  return `Request failed (${response.status}). Please try again.`;
+}
+
+async function fetchVehicles(): Promise<Vehicle[]> {
+  const headers = await getAuthHeaders();
+
+  const response = await fetch(`${API_URL}/vehicles/`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  if (!response.ok) throw new Error(await readError(response));
+
+  const data = await response.json();
+  return Array.isArray(data) ? data : data.results ?? [];
 }
 
 export default function VehiclesPage() {
@@ -38,147 +60,92 @@ export default function VehiclesPage() {
   const [plate, setPlate] = useState("");
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [editPlate, setEditPlate] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Load vehicles when refreshing or after adding, editing or deleting.
+  // Load vehicles
   const loadVehicles = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
     try {
-      const headers = await getAuthHeaders();
-
-      const response = await fetch(API_URL, {
-        method: "GET",
-        headers,
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        throw new Error(
-          data?.detail || "Could not load vehicles from the server."
-        );
-      }
-
-      const data = await response.json();
-      setVehicles(Array.isArray(data) ? data : data.results ?? []);
+      setError("");
+      const data = await fetchVehicles();
+      setVehicles(data);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load vehicles. Please try again."
-      );
+      setError(err instanceof Error ? err.message : "Unable to load vehicles.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Load initial vehicles without calling the refresh function inside the effect.
+  // Initial loading
   useEffect(() => {
     let active = true;
 
-    async function fetchInitialVehicles() {
+    const initialLoad = async () => {
       try {
-        const headers = await getAuthHeaders();
-
-        const response = await fetch(API_URL, {
-          method: "GET",
-          headers,
-        });
-
-        if (!response.ok) {
-          const data = await response.json().catch(() => null);
-          throw new Error(
-            data?.detail || "Could not load vehicles from the server."
-          );
-        }
-
-        const data = await response.json();
+        const data = await fetchVehicles();
 
         if (active) {
-          setVehicles(Array.isArray(data) ? data : data.results ?? []);
+          setVehicles(data);
+          setError("");
         }
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load vehicles. Please try again."
+            err instanceof Error ? err.message : "Unable to load vehicles."
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
-    }
+    };
 
-    void fetchInitialVehicles();
+    void initialLoad();
 
     return () => {
       active = false;
     };
   }, []);
 
-  // Register a new vehicle.
-  async function handleAddVehicle(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
+  // Add vehicle
+  async function handleAddVehicle(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
 
-    const cleanPlate = plate.trim().toUpperCase();
-
-    if (!cleanPlate) {
-      setError("Please enter a vehicle registration plate.");
+    if (!plate.trim()) {
+      setError("Please enter a vehicle plate number.");
       return;
     }
 
-    setSaving(true);
-    setError("");
-    setSuccess("");
-
     try {
+      setSaving(true);
+      setError("");
+      setSuccess("");
+
       const headers = await getAuthHeaders();
 
-      const response = await fetch(API_URL, {
+      const response = await fetch(`${API_URL}/vehicles/`, {
         method: "POST",
-        headers: {
-          ...headers,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ plate: cleanPlate }),
+        headers,
+        body: JSON.stringify({ plate: plate.trim().toUpperCase() }),
       });
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-
-        throw new Error(
-          data?.plate?.[0] ||
-            data?.detail ||
-            "Unable to register this vehicle."
-        );
-      }
+      if (!response.ok) throw new Error(await readError(response));
 
       setPlate("");
-      setSuccess("Vehicle registered successfully!");
-
+      setSuccess("Vehicle added successfully.");
       await loadVehicles();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong while adding the vehicle."
-      );
+      setError(err instanceof Error ? err.message : "Unable to add vehicle.");
     } finally {
       setSaving(false);
     }
   }
 
-  // Open the edit form.
+  // Start editing
   function startEditing(vehicle: Vehicle) {
     setEditingVehicle(vehicle);
     setEditPlate(vehicle.plate);
@@ -186,318 +153,236 @@ export default function VehiclesPage() {
     setSuccess("");
   }
 
-  // Update an existing vehicle.
-  async function handleEditVehicle(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
+  // Update vehicle
+  async function handleUpdateVehicle(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
 
-    if (!editingVehicle) return;
-
-    const cleanPlate = editPlate.trim().toUpperCase();
-
-    if (!cleanPlate) {
-      setError("Please enter a vehicle registration plate.");
+    if (!editingVehicle || !editPlate.trim()) {
+      setError("Please enter a valid vehicle plate number.");
       return;
     }
 
-    setSaving(true);
-    setError("");
-    setSuccess("");
-
     try {
+      setSaving(true);
+      setError("");
+      setSuccess("");
+
       const headers = await getAuthHeaders();
 
       const response = await fetch(
-        `${API_URL}${editingVehicle.id}/`,
+        `${API_URL}/vehicles/${editingVehicle.id}/`,
         {
           method: "PATCH",
-          headers: {
-            ...headers,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ plate: cleanPlate }),
+          headers,
+          body: JSON.stringify({ plate: editPlate.trim().toUpperCase() }),
         }
       );
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-
-        throw new Error(
-          data?.plate?.[0] ||
-            data?.detail ||
-            "Unable to update this vehicle."
-        );
-      }
+      if (!response.ok) throw new Error(await readError(response));
 
       setEditingVehicle(null);
       setEditPlate("");
-      setSuccess("Vehicle updated successfully!");
+      setSuccess("Vehicle updated successfully.");
 
       await loadVehicles();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong while updating the vehicle."
-      );
+      setError(err instanceof Error ? err.message : "Unable to update vehicle.");
     } finally {
       setSaving(false);
     }
   }
 
-  // Delete a vehicle after confirmation.
-  async function handleDeleteVehicle(vehicle: Vehicle) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete vehicle ${vehicle.plate}?`
-    );
-
-    if (!confirmed) return;
-
-    setDeletingId(vehicle.id);
-    setError("");
-    setSuccess("");
+  // Delete vehicle
+  async function handleDeleteVehicle(id: number) {
+    if (!window.confirm("Are you sure you want to delete this vehicle?")) {
+      return;
+    }
 
     try {
+      setDeletingId(id);
+      setError("");
+      setSuccess("");
+
       const headers = await getAuthHeaders();
 
-      const response = await fetch(
-        `${API_URL}${vehicle.id}/`,
-        {
-          method: "DELETE",
-          headers,
-        }
-      );
+      const response = await fetch(`${API_URL}/vehicles/${id}/`, {
+        method: "DELETE",
+        headers,
+      });
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(await readError(response));
 
-        throw new Error(
-          data?.detail || "Unable to delete this vehicle."
-        );
-      }
-
-      setSuccess(`${vehicle.plate} deleted successfully.`);
-
+      setSuccess("Vehicle deleted successfully.");
       await loadVehicles();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong while deleting the vehicle."
-      );
+      setError(err instanceof Error ? err.message : "Unable to delete vehicle.");
     } finally {
       setDeletingId(null);
     }
   }
 
   return (
-    <main className="min-h-screen p-5 md:p-8">
-      <div className="mx-auto max-w-7xl">
+    <div className="space-y-6 p-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            Vehicles Management
+          </h1>
+          <p className="text-sm text-gray-500">
+            Add, update, view and manage your fleet vehicles.
+          </p>
+        </div>
 
-        {/* Page Header */}
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Fleet Management
-            </p>
+        <button
+          type="button"
+          onClick={loadVehicles}
+          disabled={loading}
+          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+        >
+          {loading ? "Loading..." : "Refresh"}
+        </button>
+      </div>
 
-            <h1 className="mt-1 text-3xl font-bold">
-              Vehicles
-            </h1>
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              Register and manage your fleet vehicles.
-            </p>
-          </div>
+      {success && (
+        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+          {success}
+        </div>
+      )}
+
+      <div className="rounded-xl border bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-lg font-semibold text-gray-900">
+          Add New Vehicle
+        </h2>
+
+        <form onSubmit={handleAddVehicle} className="flex flex-col gap-3 sm:flex-row">
+          <input
+            type="text"
+            value={plate}
+            onChange={(e) => setPlate(e.target.value)}
+            placeholder="Enter vehicle plate number"
+            className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-gray-900 outline-none focus:border-blue-500"
+            disabled={saving}
+          />
 
           <button
-            type="button"
-            onClick={loadVehicles}
-            disabled={loading}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-blue-600 px-6 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {loading ? "Refreshing..." : "↻ Refresh"}
+            {saving ? "Saving..." : "Add Vehicle"}
           </button>
-        </header>
+        </form>
+      </div>
 
-        {/* Error Message */}
-        {error && (
-          <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-            {error}
-          </p>
-        )}
-
-        {/* Success Message */}
-        {success && (
-          <p className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">
-            {success}
-          </p>
-        )}
-
-        {/* Register Vehicle */}
-        <section className="mb-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-xl font-bold">
-            Register a Vehicle
+      {editingVehicle && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-5">
+          <h2 className="mb-4 text-lg font-semibold text-gray-900">
+            Edit Vehicle
           </h2>
 
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Enter the vehicle registration plate.
-          </p>
-
-          <form
-            onSubmit={handleAddVehicle}
-            className="mt-5 flex flex-col gap-3 sm:flex-row"
-          >
+          <form onSubmit={handleUpdateVehicle} className="flex flex-col gap-3 sm:flex-row">
             <input
               type="text"
-              value={plate}
-              onChange={(event) => setPlate(event.target.value)}
-              placeholder="Example: RAB 123A"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              value={editPlate}
+              onChange={(e) => setEditPlate(e.target.value)}
+              placeholder="Vehicle plate number"
+              className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 outline-none focus:border-blue-500"
+              disabled={saving}
             />
 
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-green-600 px-6 py-2 font-medium text-white hover:bg-green-700 disabled:opacity-50"
             >
-              {saving ? "Registering..." : "+ Add Vehicle"}
+              {saving ? "Updating..." : "Update"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingVehicle(null);
+                setEditPlate("");
+              }}
+              disabled={saving}
+              className="rounded-lg border border-gray-300 bg-white px-6 py-2 font-medium text-gray-700 hover:bg-gray-100"
+            >
+              Cancel
             </button>
           </form>
-        </section>
+        </div>
+      )}
 
-        {/* Edit Vehicle */}
-        {editingVehicle && (
-          <section className="mb-8 rounded-xl border border-blue-200 bg-white p-6 shadow-sm dark:border-blue-900 dark:bg-slate-900">
-            <h2 className="text-xl font-bold">
-              Edit Vehicle
-            </h2>
+      <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+        <div className="border-b p-5">
+          <h2 className="text-lg font-semibold text-gray-900">
+            Registered Vehicles
+          </h2>
+          <p className="text-sm text-gray-500">
+            Total vehicles: {vehicles.length}
+          </p>
+        </div>
 
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Update the registration plate for vehicle #{editingVehicle.id}.
-            </p>
-
-            <form
-              onSubmit={handleEditVehicle}
-              className="mt-5 flex flex-col gap-3 sm:flex-row"
-            >
-              <input
-                type="text"
-                value={editPlate}
-                onChange={(event) => setEditPlate(event.target.value)}
-                placeholder="Enter registration plate"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-              />
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setEditingVehicle(null)}
-                disabled={saving}
-                className="rounded-lg border border-slate-300 px-6 py-3 font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-              >
-                Cancel
-              </button>
-            </form>
-          </section>
-        )}
-
-        {/* Registered Vehicles */}
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-6">
-            <div>
-              <h2 className="text-xl font-bold">
-                Registered Vehicles
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Vehicles currently stored in your database.
-              </p>
-            </div>
-
-            <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-              {vehicles.length} Vehicles
-            </span>
+        {loading ? (
+          <div className="p-8 text-center text-gray-500">
+            Loading vehicles...
           </div>
+        ) : vehicles.length === 0 ? (
+          <div className="p-8 text-center text-gray-500">
+            No vehicles found. Add your first vehicle above.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-gray-50 text-gray-600">
+                <tr>
+                  <th className="px-5 py-4 font-semibold">ID</th>
+                  <th className="px-5 py-4 font-semibold">Plate Number</th>
+                  <th className="px-5 py-4 font-semibold">Actions</th>
+                </tr>
+              </thead>
 
-          {loading ? (
-            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">
-              Loading vehicles...
-            </p>
-          ) : vehicles.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">
-              No vehicles found. Register your first vehicle above.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-100 dark:bg-slate-800">
-                  <tr>
-                    <th className="px-6 py-4">ID</th>
-                    <th className="px-6 py-4">Registration Plate</th>
-                    <th className="px-6 py-4">Registration Date</th>
-                    <th className="px-6 py-4">Actions</th>
+              <tbody className="divide-y divide-gray-100">
+                {vehicles.map((vehicle) => (
+                  <tr key={vehicle.id} className="hover:bg-gray-50">
+                    <td className="px-5 py-4">{vehicle.id}</td>
+                    <td className="px-5 py-4 font-medium text-gray-900">
+                      {vehicle.plate}
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startEditing(vehicle)}
+                          disabled={saving || deletingId !== null}
+                          className="rounded-md bg-blue-100 px-3 py-1.5 font-medium text-blue-700 hover:bg-blue-200 disabled:opacity-50"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteVehicle(vehicle.id)}
+                          disabled={deletingId !== null || saving}
+                          className="rounded-md bg-red-100 px-3 py-1.5 font-medium text-red-700 hover:bg-red-200 disabled:opacity-50"
+                        >
+                          {deletingId === vehicle.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-
-                <tbody>
-                  {vehicles.map((vehicle) => (
-                    <tr
-                      key={vehicle.id}
-                      className="border-t border-slate-200 dark:border-slate-800"
-                    >
-                      <td className="px-6 py-4">
-                        {vehicle.id}
-                      </td>
-
-                      <td className="px-6 py-4 font-semibold">
-                        {vehicle.plate}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-500 dark:text-slate-400">
-                        {vehicle.created_at
-                          ? new Date(vehicle.created_at).toLocaleDateString()
-                          : "Not available"}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => startEditing(vehicle)}
-                            className="rounded-md bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-300"
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteVehicle(vehicle)}
-                            disabled={deletingId === vehicle.id}
-                            className="rounded-md bg-red-100 px-3 py-2 text-xs font-semibold text-red-800 hover:bg-red-200 disabled:opacity-50 dark:bg-red-950 dark:text-red-300"
-                          >
-                            {deletingId === vehicle.id
-                              ? "Deleting..."
-                              : "Delete"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-    </main>
+    </div>
   );
 }

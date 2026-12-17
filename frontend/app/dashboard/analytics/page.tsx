@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
 
-const API_BASE = "http://127.0.0.1:8000/api";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://fleet-fuel-backend-ih5h.onrender.com/api"
+).replace(/\/+$/, "");
 
 type Vehicle = {
   id: number;
@@ -81,8 +84,6 @@ export default function AnalyticsPage() {
   const [error, setError] = useState("");
   const [darkMode, setDarkMode] = useState(false);
 
-  // Set the current date after mounting without setting state
-  // synchronously inside the effect.
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
       setCurrentDate(new Date());
@@ -91,7 +92,6 @@ export default function AnalyticsPage() {
     return () => window.cancelAnimationFrame(frameId);
   }, []);
 
-  // Detect light and dark themes.
   useEffect(() => {
     const checkTheme = () => {
       setDarkMode(
@@ -111,7 +111,6 @@ export default function AnalyticsPage() {
     return () => observer.disconnect();
   }, []);
 
-  // Load analytics data from Django.
   useEffect(() => {
     let cancelled = false;
 
@@ -203,12 +202,10 @@ export default function AnalyticsPage() {
     };
   }, []);
 
-  // Calculate the beginning of the selected reporting period.
   const startDate = currentDate
     ? getPeriodStart(period, currentDate)
     : null;
 
-  // Filter fuel logs according to the selected period.
   const filteredLogs = fuelLogs.filter((log) => {
     if (period === "all") return true;
     if (!startDate) return false;
@@ -225,7 +222,6 @@ export default function AnalyticsPage() {
     );
   });
 
-  // Match consumption records to the filtered fuel logs.
   const filteredLogIds = new Set(
     filteredLogs.map((log) => log.id)
   );
@@ -234,13 +230,11 @@ export default function AnalyticsPage() {
     filteredLogIds.has(record.fuel_log_id)
   );
 
-  // Total fuel recorded.
   const totalFuel = filteredLogs.reduce(
     (total, log) => total + Number(log.litres || 0),
     0
   );
 
-  // Average consumption.
   const validConsumption = filteredConsumption.filter(
     (record) =>
       record.consumption !== null &&
@@ -256,26 +250,22 @@ export default function AnalyticsPage() {
         ) / validConsumption.length
       : 0;
 
-  // Count vehicles with high consumption.
   const highConsumptionCount = new Set(
     filteredConsumption
       .filter((record) => record.is_outlier)
       .map((record) => record.vehicle)
   ).size;
 
-  // Calculate actual distance travelled using odometer differences.
   const totalDistance = filteredConsumption.reduce(
     (total, record) =>
       total + Number(record.distance_km || 0),
     0
   );
 
-  // Count vehicles with fuel records.
   const vehiclesWithRecords = new Set(
     filteredLogs.map((log) => Number(log.vehicle))
   ).size;
 
-  // Fuel usage by vehicle.
   const vehicleFuelUsage = vehicles
     .map((vehicle) => {
       const logs = filteredLogs.filter(
@@ -302,7 +292,6 @@ export default function AnalyticsPage() {
     1
   );
 
-  // Average consumption by vehicle.
   const consumptionByVehicle = vehicles
     .map((vehicle) => {
       const records = filteredConsumption.filter(
@@ -361,9 +350,7 @@ export default function AnalyticsPage() {
     return (
       <main className={`min-h-screen p-6 ${pageBackground}`}>
         <div className="mx-auto max-w-7xl">
-          <p className={mutedText}>
-            Loading analytics...
-          </p>
+          <p className={mutedText}>Loading analytics...</p>
         </div>
       </main>
     );
@@ -395,14 +382,9 @@ export default function AnalyticsPage() {
   return (
     <main className={`min-h-screen p-4 md:p-8 ${pageBackground}`}>
       <div className="mx-auto max-w-7xl">
-
-        {/* Page header */}
         <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-3xl font-bold">
-              Analytics
-            </h1>
-
+            <h1 className="text-3xl font-bold">Analytics</h1>
             <p className={`mt-2 ${mutedText}`}>
               Detailed analysis of your fleet fuel consumption.
             </p>
@@ -421,10 +403,7 @@ export default function AnalyticsPage() {
               }`}
             >
               {periodOptions.map((option) => (
-                <option
-                  key={option.value}
-                  value={option.value}
-                >
+                <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
@@ -439,9 +418,7 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        {/* Summary cards */}
         <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-
           <div className={`rounded-xl border p-5 ${cardBackground}`}>
             <p className={mutedText}>Total Fuel</p>
             <h2 className="mt-2 text-3xl font-bold">
@@ -467,16 +444,13 @@ export default function AnalyticsPage() {
           </div>
 
           <div className={`rounded-xl border p-5 ${cardBackground}`}>
-            <p className={mutedText}>
-              High Consumption Vehicles
-            </p>
+            <p className={mutedText}>High Consumption Vehicles</p>
             <h2 className="mt-2 text-3xl font-bold text-red-500">
               {highConsumptionCount}
             </h2>
           </div>
         </section>
 
-        {/* Fuel usage by vehicle */}
         <section className={`mb-8 rounded-xl border p-6 ${cardBackground}`}>
           <h2 className="mb-6 text-xl font-bold">
             Fuel Usage by Vehicle
@@ -491,10 +465,7 @@ export default function AnalyticsPage() {
               {vehicleFuelUsage.map((vehicle) => (
                 <div key={vehicle.id}>
                   <div className="mb-2 flex justify-between gap-3">
-                    <span className="font-medium">
-                      {vehicle.plate}
-                    </span>
-
+                    <span className="font-medium">{vehicle.plate}</span>
                     <span className={mutedText}>
                       {formatNumber(vehicle.litres)} L
                     </span>
@@ -524,7 +495,6 @@ export default function AnalyticsPage() {
           )}
         </section>
 
-        {/* Consumption analysis */}
         <section className={`mb-8 rounded-xl border p-6 ${cardBackground}`}>
           <h2 className="mb-2 text-xl font-bold">
             Consumption Analysis
@@ -543,9 +513,7 @@ export default function AnalyticsPage() {
               {consumptionByVehicle.map((vehicle) => (
                 <div key={vehicle.plate}>
                   <div className="mb-2 flex flex-wrap justify-between gap-2">
-                    <span className="font-medium">
-                      {vehicle.plate}
-                    </span>
+                    <span className="font-medium">{vehicle.plate}</span>
 
                     <span className="flex items-center gap-2">
                       <span className="font-semibold">
@@ -584,28 +552,19 @@ export default function AnalyticsPage() {
           )}
         </section>
 
-        {/* Additional statistics */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-
           <div className={`rounded-xl border p-6 ${cardBackground}`}>
-            <p className={mutedText}>
-              Total Distance Travelled
-            </p>
-
+            <p className={mutedText}>Total Distance Travelled</p>
             <h2 className="mt-2 text-3xl font-bold">
               {formatNumber(totalDistance, 0)} km
             </h2>
-
             <p className={`mt-2 text-xs ${mutedText}`}>
               Calculated from consecutive odometer readings.
             </p>
           </div>
 
           <div className={`rounded-xl border p-6 ${cardBackground}`}>
-            <p className={mutedText}>
-              Vehicles with Fuel Records
-            </p>
-
+            <p className={mutedText}>Vehicles with Fuel Records</p>
             <h2 className="mt-2 text-3xl font-bold">
               {vehiclesWithRecords}
             </h2>
@@ -615,7 +574,6 @@ export default function AnalyticsPage() {
         <p className={`mt-8 text-center text-sm ${mutedText}`}>
           Fleet Fuel Consumption Tracker · Analytics
         </p>
-
       </div>
     </main>
   );

@@ -36,9 +36,14 @@ type ConsumptionRecord = {
   is_outlier: boolean;
 };
 
-const API_URL = "http://127.0.0.1:8000/api/";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://fleet-fuel-backend-ih5h.onrender.com/api"
+).replace(/\/+$/, "");
 
-async function getAuthHeaders(): Promise<HeadersInit> {
+const API_URL = `${API_BASE}/`;
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
   const {
     data: { session },
     error,
