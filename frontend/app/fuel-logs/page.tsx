@@ -43,9 +43,7 @@ export default function FuelLogsPage() {
   const [vehicleId, setVehicleId] = useState("");
   const [litres, setLitres] = useState("");
   const [km, setKm] = useState("");
-  const [logDate, setLogDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [logDate, setLogDate] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -96,7 +94,7 @@ export default function FuelLogsPage() {
     }
   }, [getAuthHeaders]);
 
-  // Load initial data after the effect has completed.
+  // Load vehicle and fuel records after the component mounts.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadData();
@@ -289,6 +287,11 @@ export default function FuelLogsPage() {
               <input
                 type="date"
                 value={logDate}
+                onFocus={() => {
+                  if (!logDate) {
+                    setLogDate(new Date().toISOString().slice(0, 10));
+                  }
+                }}
                 onChange={(e) => setLogDate(e.target.value)}
                 required
                 className="w-full rounded-lg border border-slate-300 px-3 py-3 outline-none focus:border-blue-500"
@@ -298,7 +301,7 @@ export default function FuelLogsPage() {
             <div className="sm:col-span-2 lg:col-span-4">
               <button
                 type="submit"
-                disabled={saving || loading || vehicles.length === 0}
+                disabled={saving || loading || vehicles.length === 0 || !logDate}
                 className="rounded-lg bg-blue-600 px-7 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Fuel Record"}
