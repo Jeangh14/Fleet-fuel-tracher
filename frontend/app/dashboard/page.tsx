@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
-const API_BASE = "http://127.0.0.1:8000/api";
+const API_BASE = `${(process.env.NEXT_PUBLIC_API_URL || "https://fleet-fuel-backend-ih5h.onrender.com").replace(/\/+$/, "")}/api`;
 
 const browserDate = new Date();
 const subscribeToNothing = () => () => {};
@@ -38,18 +38,27 @@ type ConsumptionRecord = {
   is_outlier: boolean;
 };
 
-function getVehiclePlate(
-  vehicle: FuelLog["vehicle"],
-  vehicles: Vehicle[]
-) {
+function normalizeList<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+
+  if (
+    data &&
+    typeof data === "object" &&
+    "results" in data &&
+    Array.isArray((data as { results: unknown }).results)
+  ) {
+    return (data as { results: T[] }).results;
+  }
+
+  return [];
+}
+
+function getVehiclePlate(vehicle: FuelLog["vehicle"], vehicles: Vehicle[]) {
   if (typeof vehicle === "object" && vehicle !== null) {
     return vehicle.plate ?? "Unknown";
   }
 
-  const match = vehicles.find(
-    (item) => item.id === Number(vehicle)
-  );
-
+  const match = vehicles.find((item) => item.id === Number(vehicle));
   return match?.plate ?? "Unknown";
 }
 
@@ -62,9 +71,7 @@ function formatDate(value: string) {
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) {
-    return "Date unavailable";
-  }
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
 
   return date.toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -86,6 +93,35 @@ function startOfWeek(date: Date) {
   return result;
 }
 
+async function fetchApi(path: string, token: string) {
+  const response = await fetch(`${API_BASE}/${path}/`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+
+    try {
+      const body = await response.json();
+      detail =
+        body.detail ||
+        body.error ||
+        JSON.stringify(body);
+    } catch {
+      // Keep the HTTP status message if the response is not JSON.
+    }
+
+    throw new Error(`${path}: ${detail}`);
+  }
+
+  return response.json();
+}
+
 export default function DashboardPage() {
   const [dark, setDark] = useState(false);
 
@@ -105,15 +141,12 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const updateTheme = () => {
-      setDark(
-        document.documentElement.classList.contains("dark")
-      );
+      setDark(document.documentElement.classList.contains("dark"));
     };
 
     updateTheme();
 
     const observer = new MutationObserver(updateTheme);
-
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
@@ -130,73 +163,37 @@ export default function DashboardPage() {
         setLoading(true);
         setError("");
 
-        const {
-          data: sessionData,
-          error: sessionError,
-        } = await supabase.auth.getSession();
+        const { data, error: sessionError } =
+          await supabase.auth.getSession();
 
         if (sessionError) throw sessionError;
 
-        const token = sessionData.session?.access_token;
+        const token = data.session?.access_token;
 
         if (!token) {
-          throw new Error(
-            "Please log in again to view dashboard data."
-          );
-        }
-
-        const headers = {
-          Authorization: `Bearer ${token}`,
-        };
-
-        const [
-          vehiclesResponse,
-          logsResponse,
-          consumptionResponse,
-        ] = await Promise.all([
-          fetch(`${API_BASE}/vehicles/`, { headers }),
-          fetch(`${API_BASE}/fuel-logs/`, { headers }),
-          fetch(`${API_BASE}/fuel-consumption/`, { headers }),
-        ]);
-
-        if (
-          !vehiclesResponse.ok ||
-          !logsResponse.ok ||
-          !consumptionResponse.ok
-        ) {
-          throw new Error(
-            "Could not load dashboard data. Please try again."
-          );
+          throw new Error("Your session has expired. Please log in again.");
         }
 
         const [vehicleData, logData, consumptionData] =
           await Promise.all([
-            vehiclesResponse.json(),
-            logsResponse.json(),
-            consumptionResponse.json(),
+            fetchApi("vehicles", token),
+            fetchApi("fuel-logs", token),
+            fetchApi("fuel-consumption", token),
           ]);
 
         if (!active) return;
 
-        setVehicles(
-          Array.isArray(vehicleData) ? vehicleData : []
-        );
-
-        setFuelLogs(
-          Array.isArray(logData) ? logData : []
-        );
-
+        setVehicles(normalizeList<Vehicle>(vehicleData));
+        setFuelLogs(normalizeList<FuelLog>(logData));
         setConsumptionRecords(
-          Array.isArray(consumptionData)
-            ? consumptionData
-            : []
+          normalizeList<ConsumptionRecord>(consumptionData)
         );
       } catch (err) {
         if (active) {
           setError(
             err instanceof Error
               ? err.message
-              : "Something went wrong."
+              : "Unable to load dashboard data."
           );
         }
       } finally {
@@ -215,13 +212,9 @@ export default function DashboardPage() {
     ? "border border-slate-700 bg-slate-900 text-white"
     : "border border-slate-200 bg-white text-slate-900";
 
-  const muted = dark
-    ? "text-slate-400"
-    : "text-slate-500";
+  const muted = dark ? "text-slate-400" : "text-slate-500";
 
-  const referenceDate =
-    currentDate ?? new Date(2000, 0, 1);
-
+  const referenceDate = currentDate ?? new Date(2000, 0, 1);
   const today = startOfDay(referenceDate);
 
   const tomorrow = new Date(today);
@@ -271,9 +264,7 @@ export default function DashboardPage() {
     return logDate >= thirtyDaysAgo && logDate < tomorrow;
   });
 
-  const filteredLogIds = new Set(
-    filteredLogs.map((log) => log.id)
-  );
+  const filteredLogIds = new Set(filteredLogs.map((log) => log.id));
 
   const periodConsumption = consumptionRecords.filter(
     (record) =>
@@ -290,8 +281,7 @@ export default function DashboardPage() {
   const averageConsumption =
     periodConsumption.length > 0
       ? periodConsumption.reduce(
-          (total, record) =>
-            total + Number(record.consumption),
+          (total, record) => total + Number(record.consumption),
           0
         ) / periodConsumption.length
       : null;
@@ -331,15 +321,10 @@ export default function DashboardPage() {
           startOfDay(logDate).getTime() === date.getTime()
         );
       })
-      .reduce(
-        (total, log) => total + Number(log.litres || 0),
-        0
-      );
+      .reduce((total, log) => total + Number(log.litres || 0), 0);
 
     return {
-      day: date.toLocaleDateString("en-US", {
-        weekday: "short",
-      }),
+      day: date.toLocaleDateString("en-US", { weekday: "short" }),
       dateLabel: date.toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "short",
@@ -460,9 +445,7 @@ export default function DashboardPage() {
   return (
     <main
       className={`min-h-screen p-5 transition-colors duration-300 md:p-8 ${
-        dark
-          ? "bg-slate-950 text-white"
-          : "bg-[#f0f5ff] text-slate-900"
+        dark ? "bg-slate-950 text-white" : "bg-[#f0f5ff] text-slate-900"
       }`}
     >
       <div className="mx-auto max-w-7xl">
@@ -478,11 +461,9 @@ export default function DashboardPage() {
               <p className="text-sm font-semibold tracking-wide text-blue-600">
                 FLEET FUEL CONSUMPTION TRACKER
               </p>
-
               <h1 className="mt-2 text-3xl font-bold md:text-4xl">
                 Dashboard
               </h1>
-
               <p className={`mt-2 ${muted}`}>
                 Overview of your fleet&apos;s fuel performance.
               </p>
@@ -521,7 +502,6 @@ export default function DashboardPage() {
                     </span>
                     <h2 className="font-bold">Reporting Period</h2>
                   </div>
-
                   <p className={`mt-3 text-sm ${muted}`}>
                     Choose which fuel records to display.
                   </p>
@@ -529,9 +509,7 @@ export default function DashboardPage() {
 
                 <select
                   value={period}
-                  onChange={(event) =>
-                    setPeriod(event.target.value as Period)
-                  }
+                  onChange={(event) => setPeriod(event.target.value as Period)}
                   className={`min-w-56 rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-blue-500 ${
                     dark
                       ? "border-slate-600 bg-slate-800 text-white"
@@ -539,9 +517,7 @@ export default function DashboardPage() {
                   }`}
                 >
                   <option value="all">All Time</option>
-                  <option value="week">
-                    This Week (Monday–Sunday)
-                  </option>
+                  <option value="week">This Week (Monday–Sunday)</option>
                   <option value="7">Last 7 Days</option>
                   <option value="month">This Month</option>
                   <option value="30">Last 30 Days</option>
@@ -558,9 +534,7 @@ export default function DashboardPage() {
                 <div
                   key={item.title}
                   className={`rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg ${
-                    dark
-                      ? `${item.darkStyle} text-white`
-                      : item.light
+                    dark ? `${item.darkStyle} text-white` : item.light
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -569,7 +543,6 @@ export default function DashboardPage() {
                     }`}>
                       {item.title}
                     </p>
-
                     <span
                       className={`flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${
                         dark ? "bg-slate-800" : item.iconBg
@@ -584,7 +557,6 @@ export default function DashboardPage() {
                   }`}>
                     {item.value}
                   </p>
-
                   <p className={`mt-2 text-xs ${
                     dark ? "text-slate-400" : "text-slate-600"
                   }`}>
@@ -599,9 +571,7 @@ export default function DashboardPage() {
                 <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
                   Manage your fleet
                 </p>
-                <h2 className="mt-1 text-2xl font-bold">
-                  Quick Actions
-                </h2>
+                <h2 className="mt-1 text-2xl font-bold">Quick Actions</h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -610,9 +580,7 @@ export default function DashboardPage() {
                     key={item.title}
                     href={item.href}
                     className={`group rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg ${
-                      dark
-                        ? item.darkStyle
-                        : item.light
+                      dark ? item.darkStyle : item.light
                     }`}
                   >
                     <span
@@ -622,17 +590,12 @@ export default function DashboardPage() {
                     >
                       {item.icon}
                     </span>
-
-                    <h3 className="mt-4 text-lg font-bold">
-                      {item.title}
-                    </h3>
-
+                    <h3 className="mt-4 text-lg font-bold">{item.title}</h3>
                     <p className={`mt-2 text-sm ${
                       dark ? "text-slate-400" : "text-slate-600"
                     }`}>
                       {item.description}
                     </p>
-
                     <p className="mt-4 text-sm font-semibold text-blue-600">
                       Open section →
                     </p>
@@ -653,12 +616,10 @@ export default function DashboardPage() {
                   <h2 className="text-xl font-bold">
                     Fuel Consumption by Day
                   </h2>
-
                   <p className={`mt-1 text-sm ${muted}`}>
                     Daily fuel recorded for the seven-day chart period.
                   </p>
                 </div>
-
                 <span className="rounded-lg bg-blue-100 px-3 py-2 text-xs font-semibold text-blue-800">
                   📈 Fuel activity
                 </span>
@@ -676,15 +637,11 @@ export default function DashboardPage() {
                         height: `${
                           item.value === 0
                             ? 0
-                            : Math.max(
-                                (item.value / maxWeeklyFuel) * 100,
-                                3
-                              )
+                            : Math.max((item.value / maxWeeklyFuel) * 100, 3)
                         }%`,
                       }}
                       title={`${item.dateLabel}: ${item.value.toFixed(2)} L`}
                     />
-
                     <span className={`text-xs font-medium ${muted}`}>
                       {item.day}
                     </span>
@@ -714,11 +671,7 @@ export default function DashboardPage() {
                 <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
                   Latest activity
                 </p>
-
-                <h2 className="mt-1 text-xl font-bold">
-                  Recent Fuel Logs
-                </h2>
-
+                <h2 className="mt-1 text-xl font-bold">Recent Fuel Logs</h2>
                 <p className={`mt-1 text-sm ${muted}`}>
                   Latest fuel entries for {periodLabel.toLowerCase()}.
                 </p>
@@ -746,10 +699,7 @@ export default function DashboardPage() {
                   <tbody>
                     {recentLogs.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={6}
-                          className={`px-6 py-8 text-center ${muted}`}
-                        >
+                        <td colSpan={6} className={`px-6 py-8 text-center ${muted}`}>
                           No fuel records found for this period.
                         </td>
                       </tr>
@@ -766,33 +716,28 @@ export default function DashboardPage() {
                               dark
                                 ? "border-slate-700 hover:bg-slate-800"
                                 : "border-slate-100 hover:bg-blue-50/70"
-                            } ${index % 2 === 1 && !dark ? "bg-slate-50/60" : ""}`}
+                            } ${
+                              index % 2 === 1 && !dark ? "bg-slate-50/60" : ""
+                            }`}
                           >
                             <td className="px-6 py-4 font-semibold">
                               {getVehiclePlate(log.vehicle, vehicles)}
                             </td>
-
                             <td className={`px-6 py-4 ${muted}`}>
                               {log.driver_name || "Not assigned"}
                             </td>
-
                             <td className={`px-6 py-4 ${muted}`}>
                               {formatDate(getLogDate(log))}
                             </td>
-
                             <td className="px-6 py-4 font-medium">
                               {Number(log.litres).toFixed(2)} L
                             </td>
-
                             <td className="px-6 py-4">
                               {Number(log.km).toFixed(2)} KM
                             </td>
-
                             <td className="px-6 py-4">
                               {record?.consumption == null ? (
-                                <span className={muted}>
-                                  Not available
-                                </span>
+                                <span className={muted}>Not available</span>
                               ) : (
                                 <span
                                   className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
