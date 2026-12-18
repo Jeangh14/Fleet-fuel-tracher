@@ -141,9 +141,10 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
+          <label className="mb-1 block text-sm font-bold text-slate-700">
             Email address
           </label>
+
           <input
             type="email"
             required
@@ -155,7 +156,7 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
+          <label className="mb-1 block text-sm font-bold text-slate-700">
             Password
           </label>
 
@@ -165,7 +166,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 pr-12 text-slate-900 outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-slate-300 px-4 py-3 pr-14 text-slate-900 outline-none focus:border-blue-500"
               placeholder="Enter your password"
             />
 
@@ -175,13 +176,13 @@ export default function LoginPage() {
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               title={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="!absolute !right-3 !top-1/2 !flex !h-9 !w-9 !-translate-y-1/2 !items-center !justify-center !rounded-full !border-0 !bg-transparent !p-0 !text-slate-600 !shadow-none hover:!bg-slate-100 hover:!text-blue-600 focus:!outline-none focus:!ring-2 focus:!ring-blue-500"
             >
               {showPassword ? (
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="21"
-                  height="21"
+                  width="24"
+                  height="24"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -198,8 +199,8 @@ export default function LoginPage() {
               ) : (
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="21"
-                  height="21"
+                  width="24"
+                  height="24"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -215,12 +216,12 @@ export default function LoginPage() {
             </button>
           </div>
 
-          <div className="mt-3 text-right">
+          <div className="mt-3 flex justify-end">
             <button
               type="button"
               onClick={handleForgotPassword}
               disabled={loading}
-              className="rounded-md bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800 underline decoration-2 underline-offset-4 transition hover:bg-blue-100 hover:text-blue-950 disabled:opacity-50"
+              className="rounded-lg border-2 border-blue-600 !bg-transparent px-4 py-2.5 text-sm font-extrabold text-blue-700 underline decoration-2 underline-offset-4 shadow-none transition hover:!bg-blue-50 hover:text-blue-900 disabled:opacity-50"
             >
               Forgot Password?
             </button>
