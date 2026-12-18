@@ -10,6 +10,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -157,14 +158,27 @@ export default function LoginPage() {
           <label className="mb-1 block text-sm font-medium text-slate-700">
             Password
           </label>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
-            placeholder="Enter your password"
-          />
+
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-4 py-3 pr-16 text-slate-900 outline-none focus:border-blue-500"
+              placeholder="Enter your password"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword((previous) => !previous)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-sm font-bold text-blue-800 hover:bg-blue-50"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
 
           <div className="mt-3 text-right">
             <button
