@@ -117,6 +117,16 @@ export default function LoginPage() {
     }
   }
 
+  function handleKeyboardClick(
+    event: React.KeyboardEvent<HTMLSpanElement | HTMLDivElement>,
+    action: () => void
+  ) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      action();
+    }
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
       <form
@@ -170,19 +180,44 @@ export default function LoginPage() {
               placeholder="Enter your password"
             />
 
-            <button
-              type="button"
+            <span
+              role="button"
+              tabIndex={0}
               onClick={() => setShowPassword((previous) => !previous)}
+              onKeyDown={(event) =>
+                handleKeyboardClick(event, () =>
+                  setShowPassword((previous) => !previous)
+                )
+              }
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               title={showPassword ? "Hide password" : "Show password"}
-              className="!absolute !right-3 !top-1/2 !flex !h-9 !w-9 !-translate-y-1/2 !items-center !justify-center !rounded-full !border-0 !bg-transparent !p-0 !text-slate-600 !shadow-none hover:!bg-slate-100 hover:!text-blue-600 focus:!outline-none focus:!ring-2 focus:!ring-blue-500"
+              style={{
+                position: "absolute",
+                right: "12px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                width: "36px",
+                height: "36px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "transparent",
+                backgroundColor: "transparent",
+                border: "none",
+                borderRadius: "0",
+                padding: "0",
+                color: "#334155",
+                cursor: "pointer",
+                boxShadow: "none",
+                outline: "none",
+              }}
             >
               {showPassword ? (
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
+                  width="25"
+                  height="25"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -199,8 +234,8 @@ export default function LoginPage() {
               ) : (
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
+                  width="25"
+                  height="25"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -213,18 +248,43 @@ export default function LoginPage() {
                   <circle cx="12" cy="12" r="3" />
                 </svg>
               )}
-            </button>
+            </span>
           </div>
 
           <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              disabled={loading}
-              className="rounded-lg border-2 border-blue-600 !bg-transparent px-4 py-2.5 text-sm font-extrabold text-blue-700 underline decoration-2 underline-offset-4 shadow-none transition hover:!bg-blue-50 hover:text-blue-900 disabled:opacity-50"
+            <div
+              role="button"
+              tabIndex={loading ? -1 : 0}
+              aria-disabled={loading}
+              onClick={() => {
+                if (!loading) handleForgotPassword();
+              }}
+              onKeyDown={(event) =>
+                handleKeyboardClick(event, () => {
+                  if (!loading) handleForgotPassword();
+                })
+              }
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "11px 18px",
+                border: "2px solid #1d4ed8",
+                borderRadius: "9px",
+                background: "#ffffff",
+                backgroundColor: "#ffffff",
+                color: "#1d4ed8",
+                fontSize: "14px",
+                fontWeight: 800,
+                textDecoration: "underline",
+                textUnderlineOffset: "4px",
+                cursor: loading ? "not-allowed" : "pointer",
+                opacity: loading ? 0.5 : 1,
+                boxShadow: "none",
+              }}
             >
               Forgot Password?
-            </button>
+            </div>
           </div>
         </div>
 
