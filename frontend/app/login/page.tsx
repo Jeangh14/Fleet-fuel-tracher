@@ -165,12 +165,13 @@ export default function LoginPage() {
             className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
             placeholder="Enter your password"
           />
-          <div className="mt-2 text-right">
+
+          <div className="mt-3 text-right">
             <button
               type="button"
               onClick={handleForgotPassword}
               disabled={loading}
-              className="text-sm font-semibold text-blue-600 hover:underline disabled:opacity-50"
+              className="rounded-md bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800 underline decoration-2 underline-offset-4 transition hover:bg-blue-100 hover:text-blue-950 disabled:opacity-50"
             >
               Forgot Password?
             </button>
